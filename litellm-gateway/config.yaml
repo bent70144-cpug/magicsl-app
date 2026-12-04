@@ -1,0 +1,50 @@
+# =============================================================================
+# LiteLLM proxy configuration - self-hosted AI gateway for the Quartet AI app
+# =============================================================================
+#
+# Architecture:
+#
+#   Next.js app (magicsl, Render web service, Node runtime)
+#       -> LiteLLM proxy (THIS gateway, second Render web service, Docker)
+#       -> TokenHarbor upstream (https://tokenharbor.ai/v1)
+#
+# The app keeps using its OpenAI-compatible env vars; only AI_BASE_URL
+# changes to point at this gateway instead of TokenHarbor directly.
+# LiteLLM authenticates the app with the master key and forwards requests
+# upstream with the TokenHarbor key.
+#
+# Secrets come from environment variables ONLY - there are NO literal secret
+# values in this file, so it is safe to commit to the repo:
+#
+#   TOKENHARBOR_API_KEY   upstream TokenHarbor API key (gateway service env)
+#   LITELLM_MASTER_KEY    master key the Next.js app authenticates with
+# =============================================================================
+
+model_list:
+  # Primary model name - identical to the app's current AI_MODEL, so the app
+  # can switch to the gateway without changing its model env var.
+  - model_name: deepseek-v4.1-flash:free
+    litellm_params:
+      model: openai/deepseek-v4.1-flash:free
+      api_base: https://tokenharbor.ai/v1
+      api_key: os.environ/TOKENHARBOR_API_KEY
+
+  # Friendly alias - lets the app call AI_MODEL=quartet-fast today and swap
+  # the real upstream model later without touching the app at all.
+  - model_name: quartet-fast
+    litellm_params:
+      model: openai/deepseek-v4.1-flash:free
+      api_base: https://tokenharbor.ai/v1
+      api_key: os.environ/TOKENHARBOR_API_KEY
+
+# Retry / timeout behavior for upstream calls.
+litellm_settings:
+  drop_params: true        # silently ignore params the upstream rejects
+  num_retries: 2           # retry failed upstream calls up to 2 times
+  request_timeout: 120     # seconds before a single upstream request gives up
+  retry_after: 3           # seconds to wait between retries
+
+# The app must send "Authorization: Bearer <LITELLM_MASTER_KEY>" to use the
+# gateway; the value itself lives in the service's env vars.
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

@@ -1,0 +1,18 @@
+# Local LiteLLM proxy test config — NO literal secrets in this file.
+# Values are pulled from the environment at proxy startup:
+#   TOKENHARBOR_API_KEY  (upstream provider key)
+#   LITELLM_MASTER_KEY   (gateway master key)
+model_list:
+  - model_name: "deepseek-v4.1-flash:free"
+    litellm_params:
+      model: "openai/deepseek-v4.1-flash:free"
+      api_base: "https://tokenharbor.ai/v1"
+      api_key: "os.environ/TOKENHARBOR_API_KEY"
+
+litellm_settings:
+  drop_params: true
+  num_retries: 2
+  request_timeout: 120
+
+general_settings:
+  master_key: "os.environ/LITELLM_MASTER_KEY"
